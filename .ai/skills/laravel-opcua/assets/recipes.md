@@ -415,7 +415,7 @@ Any cert change after this point throws `UntrustedCertificateException`.
 ## R16 — Pest unit test with MockClient
 
 ```php
-use PhpOpcua\Client\MockClient;
+use PhpOpcua\Client\Testing\MockClient;
 use PhpOpcua\Client\OpcUaClientInterface;
 use PhpOpcua\Client\Types\DataValue;
 

@@ -25,8 +25,9 @@ major.minor versions stay in sync; patches are independent.
 | `4.2.x`        | `4.2.x`         | 11.x, 12.x                        |
 | `4.3.x`        | `4.3.x`         | 11.x, 12.x, 13.x                  |
 | `4.4.x`        | `4.4.x`         | 11.x, 12.x, 13.x                  |
+| `4.7.x`        | `4.7.x`         | 11.x, 12.x, 13.x                  |
 
-The Composer constraint `^4.4` accepts every patch. Same on
+The Composer constraint `^4.7` accepts every patch. Same on
 `opcua-client` — both packages share the same major/minor.
 
 ## Same-minor upgrades (`4.4.0 → 4.4.1`)
@@ -45,6 +46,29 @@ php artisan config:clear
 The `config:clear` step is precautionary — same-minor changes
 don't touch the config schema, but it ensures Laravel re-reads
 on the next request if you had a stale cache.
+
+## Upgrading to 4.7
+
+<!-- @code-block language="bash" label="terminal" -->
+```bash
+composer require php-opcua/laravel-opcua:^4.7
+php artisan config:clear
+```
+<!-- @endcode-block -->
+
+- **Restart the daemon** after the upgrade, together with the
+  application.
+- `Opcua::connection()` returns a connected client in managed mode too.
+- If you published `config/opcua.php`, replace
+  `'log_channel' => 'stdout'` with
+  `env('OPCUA_DEFAULT_LOG_CHANNEL')`. Laravel does not define a `stdout`
+  channel.
+- `trust_policy` set to `full` requires `ca_certificate`.
+- New keys for retries, limits and sessions: see
+  [Environment variables](../configuration/environment-variables.md).
+
+The changes of the client since 4.4 are in the
+[`opcua-client` CHANGELOG](https://github.com/php-opcua/opcua-client/blob/master/CHANGELOG.md).
 
 ## Cross-minor upgrades (`4.3 → 4.4`)
 

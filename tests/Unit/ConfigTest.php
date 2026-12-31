@@ -65,8 +65,20 @@ describe('opcua config', function () {
             'auto_accept_force',
             'auto_detect_write_type',
             'read_metadata_cache',
+            'read_retries',
+            'write_retries',
+            'call_retries',
+            'max_message_size',
+            'max_pages',
+            'max_empty_pages',
+            'session_timeout',
+            'recreate_expired_session',
+            'renew_security_token',
+            'reactivate_session',
+            'verify_application_uri',
             'log_channel',
         ]);
+        expect($conn['log_channel'])->toBeNull();
     });
 
     it('has sensible session manager defaults', function () {

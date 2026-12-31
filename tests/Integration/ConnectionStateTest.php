@@ -12,17 +12,16 @@ afterAll(fn() => TestHelper::stopDaemon());
 
 foreach (['direct' => 'createDirectManager', 'managed' => 'createManagedManager'] as $mode => $factory) {
 
-    describe("Connection state via OpcuaManager ({$mode} mode)", function () use ($factory, $mode) {
+    describe("Connection state via OpcuaManager ({$mode} mode)", function () use ($factory) {
 
-        if ($mode === 'managed') {
-            it('reports Disconnected before connect', function () use ($factory) {
-                $manager = TestHelper::$factory();
-                $client = $manager->connection();
-
-                expect($client->isConnected())->toBeFalse();
-                expect($client->getConnectionState())->toBe(ConnectionState::Disconnected);
-            })->group('integration');
-        }
+        it('is connected as soon as it is requested', function () use ($factory) {
+            $manager = TestHelper::$factory();
+            try {
+                expect($manager->connection()->getConnectionState())->toBe(ConnectionState::Connected);
+            } finally {
+                TestHelper::safeDisconnect('default', $manager);
+            }
+        })->group('integration');
 
         it('reports Connected after connect', function () use ($factory) {
             $manager = TestHelper::$factory();

@@ -46,6 +46,11 @@ class OpcuaServiceProvider extends ServiceProvider
 
             $loggerResolver = $app->bound('log')
                 ? static function (string $channel) use ($app): ?LoggerInterface {
+                    // Default of the config file up to v4.4, never defined by Laravel: use the default logger.
+                    if ($channel === 'stdout' && $app['config']->get('logging.channels.stdout') === null) {
+                        return null;
+                    }
+
                     $manager = $app['log'];
                     if (!is_object($manager) || !method_exists($manager, 'channel')) {
                         return null;

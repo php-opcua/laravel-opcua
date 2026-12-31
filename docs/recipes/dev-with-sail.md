@@ -148,12 +148,12 @@ via the shared `.` volume.
 ./vendor/bin/sail artisan tinker
 > Opcua::isSessionManagerRunning()
 => true
-> Opcua::read('i=2256')->value
+> Opcua::read('i=2259')->getValue()
 => 0
 ```
 <!-- @endcode-block -->
 
-`i=2256` is the standard `Server_ServerStatus_State` node — value
+`i=2259` is the standard `Server_ServerStatus_State` node — value
 `0` means "Running". If you see this, the dev stack is wired.
 
 ## Trust-store flow under Sail
@@ -193,8 +193,8 @@ Restart the daemon:
 ```
 <!-- @endcode-block -->
 
-Now `Opcua::subscribe()` fires Laravel events that your dev
-listeners receive.
+Notifications of the subscriptions you create now reach your dev
+listeners as Laravel events.
 
 ## Sail + Pest
 

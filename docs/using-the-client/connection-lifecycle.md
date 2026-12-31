@@ -58,16 +58,16 @@ performance but creates the lifecycle questions below.
    `InvalidArgumentException` if missing.
 2. Returns the cached client if present.
 3. Otherwise constructs and caches a new client:
-   - **Direct mode**: builds an `OpcuaClient` from the config
+   - **Direct mode**: builds a `Client` from the config
      and the package's PSR-3/14/16 wiring.
    - **Managed mode** (daemon reachable + `enabled = true`):
      builds a `ManagedClient` pointing at the daemon's socket
      and opens a session there.
 
-Opening is **lazy**. The first method call (`read`, `write`, …)
-triggers the connection handshake. Calling `connection('plc-line-a')`
-without using the result allocates an instance but doesn't open
-a TCP socket.
+Opening is **lazy**: nothing connects until you call a method on the
+facade or request a connection. `connection('plc-line-a')` returns a
+client that is already connected, in both modes, and throws if the
+connection fails.
 
 ## Use semantics
 
@@ -130,8 +130,9 @@ manager's behaviour on failure:
 
 In managed mode, daemon-reported "session expired" comes back as
 a `ConnectionException` (the `session_not_found` IPC error is
-mapped to it). After such an error, `disconnect()` + retry is the
-standard recovery.
+mapped to it). `Opcua::connect($name)` checks the session and opens it
+again if the daemon has closed it: call it instead of `connection()`
+in workers that may stay idle longer than `session_manager.timeout`.
 
 ## Long-running workers — when to recycle
 

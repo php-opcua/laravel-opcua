@@ -70,9 +70,9 @@ OPCUA_LOG_CHANNEL=opcua    # consumed by the daemon (session_manager.log_channel
 `OPCUA_LOG_CHANNEL` is read by `config('opcua.session_manager.log_channel')`
 (it scopes the **daemon's** logger). The client-side per-connection
 log channel is set in `config/opcua.php` under
-`connections.{name}.log_channel`; it is hard-coded to `'stdout'`
-in the published default and is **not** sourced from an env var
-unless you change the config file.
+`connections.{name}.log_channel`. The `default` connection reads it from
+`OPCUA_DEFAULT_LOG_CHANNEL`; when it is not set, Laravel's default
+logger is used.
 
 There is no `OPCUA_LOG_LEVEL` env var — the level is controlled
 by the channel's own configuration in `config/logging.php`.
@@ -87,7 +87,7 @@ Loggly, Sumo).
 | --------- | --------------------------------------------------- | ------------------------------------------------ |
 | `debug`   | Per-call detail (only when `APP_DEBUG=true`)         | "Calling read for nodeId='ns=2;s=Speed'"          |
 | `info`    | Connection lifecycle, daemon state changes           | "Connection plc-line-a opened"                   |
-| `notice`  | Recoverable degradation (managed → direct fallback)  | "Daemon unreachable, falling back to direct"     |
+| `notice`  | Recoverable degradation (managed → direct fallback)  | "The OPC UA session manager does not answer on …: using direct connections" |
 | `warning` | Transient failures with auto-recovery                | "Read retry 2/3 for ns=2;s=Speed"                |
 | `error`   | Failed operations that surfaced as exceptions        | "Write rejected: Bad_TypeMismatch"               |
 | `critical` | Failed-state daemon, lost subscriptions             | "Daemon publish loop stuck — restart required"   |

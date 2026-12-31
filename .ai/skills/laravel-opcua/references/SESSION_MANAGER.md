@@ -108,13 +108,10 @@ journalctl -u opcua-session -f
 ```php
 // OpcuaManager::shouldUseSessionManager() pseudo-code
 if (! $config['enabled']) return false;
-$unixPath = TransportFactory::toUnixPath($config['socket_path']);
-return $unixPath !== null
-    ? file_exists($unixPath)                 // Unix endpoint: socket must exist
-    : true;                                  // TCP endpoint: assume present (fails on first IPC call if not)
+return $this->isDaemonListening($config['socket_path']);   // opens the socket, Unix or TCP
 ```
 
-Implication: under Unix, if the daemon dies, the application transparently falls back to direct `Client` mode after the socket file disappears. Under TCP, the application keeps trying IPC until `TcpLoopbackTransport` raises `DaemonException`. Catch that and fail over manually if you need graceful degradation.
+Implication: if the daemon is not running, or crashed and left its socket file behind, new connections are direct and a `notice` is logged. Connections already open through the daemon fail with `DaemonException`.
 
 ## Auth token
 

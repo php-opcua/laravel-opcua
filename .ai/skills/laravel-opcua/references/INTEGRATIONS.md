@@ -263,7 +263,7 @@ For richer scenarios (callCount assertions, multiple sequential return values), 
 ```yaml
 services:
   opcua-server:
-    image: ghcr.io/php-opcua/uanetstandard-test-suite:v1.5.0
+    image: ghcr.io/php-opcua/uanetstandard-test-suite:v1.5.5
     ports:
       - "4840:4840"   # plaintext
       - "4843:4843"   # SignAndEncrypt

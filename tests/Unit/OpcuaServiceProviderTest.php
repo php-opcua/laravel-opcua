@@ -219,6 +219,11 @@ describe('OpcuaServiceProvider', function () {
 
             expect($resolver)->toBeInstanceOf(Closure::class);
             expect($resolver('stderr'))->toBe($channelLogger);
+
+            // The old default of the config file, which Laravel does not define.
+            expect($resolver('stdout'))->toBeNull();
+            $app['config']->set('logging.channels.stdout', ['driver' => 'monolog']);
+            expect($resolver('stdout'))->toBe($channelLogger);
         });
 
         it('leaves logger resolver null when log manager is not bound', function () {

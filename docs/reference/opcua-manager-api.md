@@ -50,7 +50,7 @@ public function __construct(
 | `$config`                  | `array`                       | The contents of `config('opcua')`                          |
 | `$defaultLogger`           | `?LoggerInterface`            | PSR-3 logger — Laravel's logger is auto-resolved by the provider |
 | `$defaultCache`            | `?CacheInterface`             | PSR-16 cache — Laravel's default cache by default          |
-| `$defaultEventDispatcher`  | `?EventDispatcherInterface`   | PSR-14 dispatcher — Laravel's `Illuminate\Events\Dispatcher` implements PSR-14, so events flow through `Event::listen(...)` natively |
+| `$defaultEventDispatcher`  | `?EventDispatcherInterface`   | PSR-14 dispatcher — by default `LaravelPsr14Dispatcher`, which passes the events to `Event::listen(...)` listeners |
 | `$loggerResolver`          | `?\Closure(string): ?LoggerInterface` | Resolves a per-connection `log_channel` string to a logger. The provider wires this to `app('log')->channel($name)` |
 
 All parameters after `$config` are **optional and nullable**. You
@@ -171,11 +171,10 @@ source). All OPC UA lifecycle events come from the underlying
 `opcua-client` library — see
 [Events · Overview](../events/overview.md) for the catalogue.
 
-Because the provider passes Laravel's `Illuminate\Events\Dispatcher`
-(which implements `Psr\EventDispatcher\EventDispatcherInterface`) to
-the manager, every PSR-14 event the client dispatches is delivered to
+Because the provider passes the manager a `LaravelPsr14Dispatcher`, a
+thin PSR-14 adapter over Laravel's event dispatcher, every PSR-14 event the client dispatches is delivered to
 Laravel listeners registered with `Event::listen(...)` —
-**no bridge class is required**.
+**you do not have to register anything else**.
 
 ## Where to read next
 

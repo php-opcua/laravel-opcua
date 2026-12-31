@@ -27,7 +27,7 @@ block does both.
 | `ext-openssl`         | Required (transitively from `opcua-client`)      |
 
 Tested on every Laravel version listed; CI runs the test suite
-against all three on PHP 8.2 / 8.3 / 8.4 / 8.5.
+against all three on PHP 8.2 / 8.3 / 8.4 / 8.5 / 8.6.
 
 ## Install
 

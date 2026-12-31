@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use PhpOpcua\LaravelOpcua\Tests\Integration\Helpers\TestHelper;
-use PhpOpcua\Client\Types\NodeId;
+use PhpOpcua\Client\Exception\ServiceException;
 
 beforeAll(fn() => TestHelper::startDaemon());
 afterAll(fn() => TestHelper::stopDaemon());
@@ -16,7 +16,7 @@ foreach (['direct' => 'createDirectManager', 'managed' => 'createManagedManager'
             $manager = TestHelper::$factory();
             try {
                 $client = $manager->connect();
-                $nodeId = TestHelper::browseToNode($client, ['TestServer', 'Dynamic', 'Counter']);
+                $nodeId = TestHelper::browseToNode($client, ['TestServer', 'Historical', 'HistoricalCounter']);
 
                 $history = $client->historyReadRaw(
                     $nodeId,
@@ -24,18 +24,19 @@ foreach (['direct' => 'createDirectManager', 'managed' => 'createManagedManager'
                     new \DateTimeImmutable('now'),
                 );
 
-                expect($history)->toBeArray();
+                expect($history)->not->toBeEmpty();
+                expect($history[0]->getValue())->toBeInt();
             } finally {
                 TestHelper::safeDisconnect('default', $manager);
             }
         })->group('integration');
 
-        it('historyReadAtTime returns values for specific timestamps', function () use ($factory) {
+        it('historyReadAtTime reports a server that does not support it', function () use ($factory) {
             $manager = TestHelper::$factory();
             try {
                 $client = $manager->connect();
 
-                $histNodeId = TestHelper::browseToNode($client, ['TestServer', 'Dynamic', 'Counter']);
+                $histNodeId = TestHelper::browseToNode($client, ['TestServer', 'Historical', 'HistoricalCounter']);
 
                 $timestamps = [
                     new \DateTimeImmutable('-30 minutes'),
@@ -43,9 +44,8 @@ foreach (['direct' => 'createDirectManager', 'managed' => 'createManagedManager'
                     new \DateTimeImmutable('now'),
                 ];
 
-                $results = $client->historyReadAtTime($histNodeId, $timestamps);
-
-                expect($results)->toBeArray();
+                expect(fn () => $client->historyReadAtTime($histNodeId, $timestamps))
+                    ->toThrow(ServiceException::class, 'BadHistoryOperationUnsupported');
             } finally {
                 TestHelper::safeDisconnect('default', $manager);
             }

@@ -6,7 +6,9 @@ namespace PhpOpcua\LaravelOpcua;
 
 use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ClientBuilderInterface;
+use PhpOpcua\Client\Exception\ConnectionException;
 use PhpOpcua\Client\OpcUaClientInterface;
+use PhpOpcua\Client\Module\ContinuationLimit;
 use PhpOpcua\Client\Security\SecurityMode;
 use PhpOpcua\Client\Security\SecurityPolicy;
 use PhpOpcua\Client\TrustStore\FileTrustStore;
@@ -18,6 +20,7 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 use Symfony\Component\Console\Logger\ConsoleLogger;
+use SensitiveParameter;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -27,8 +30,14 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class OpcuaManager
 {
+    /** ENOENT, and ECONNREFUSED on macOS, Linux and Windows. */
+    private const NOBODY_LISTENS = [2, 61, 111, 10061];
+
     /** @var array<string, OpcUaClientInterface> */
     protected array $connections = [];
+
+    /** @var array<string, string> Endpoints of the connections opened with connectTo(). */
+    protected array $adHocEndpoints = [];
 
     /** Runtime override applied via setLogger(); takes precedence over per-connection config. */
     protected ?LoggerInterface $runtimeLogger = null;
@@ -41,6 +50,7 @@ class OpcuaManager
      * @param ?\Closure(string): ?LoggerInterface $loggerResolver Resolves a log channel name to a logger instance. Used to honour the per-connection 'log_channel' config key without needing a Facade in config files.
      */
     public function __construct(
+        #[SensitiveParameter]
         protected array $config,
         protected ?LoggerInterface $defaultLogger = null,
         protected ?CacheInterface $defaultCache = null,
@@ -60,7 +70,7 @@ class OpcuaManager
      * @param array $config
      * @return ?LoggerInterface
      */
-    protected function resolveLogger(array $config): ?LoggerInterface
+    protected function resolveLogger(#[SensitiveParameter] array $config): ?LoggerInterface
     {
         if ($this->runtimeLogger !== null) {
             return $this->runtimeLogger;
@@ -151,8 +161,8 @@ class OpcuaManager
     /**
      * Get an OPC UA client connection by name.
      *
-     * For managed mode, returns a configured but not yet connected ManagedClient.
-     * For direct mode, returns a connected Client (auto-connects to the configured endpoint).
+     * The client is connected to the configured endpoint, directly or through the daemon,
+     * the first time the connection is requested.
      *
      * @param ?string $name
      * @return OpcUaClientInterface
@@ -181,9 +191,7 @@ class OpcuaManager
     /**
      * Create a new connection instance.
      *
-     * For managed mode, creates and configures a ManagedClient (not connected).
-     * For direct mode, creates a ClientBuilder, configures it, and connects
-     * to the configured endpoint, returning the connected Client.
+     * Configures a ManagedClient or a ClientBuilder and connects it to the configured endpoint.
      *
      * @param string $name
      * @return OpcUaClientInterface
@@ -203,6 +211,7 @@ class OpcuaManager
         if ($this->shouldUseSessionManager($smConfig)) {
             $client = $this->createManagedClient($smConfig);
             $this->configureManagedClient($client, $connectionConfig);
+            $client->connect($connectionConfig['endpoint']);
             return $client;
         }
 
@@ -217,7 +226,7 @@ class OpcuaManager
      * @param array $smConfig
      * @return ManagedClient
      */
-    protected function createManagedClient(array $smConfig): ManagedClient
+    protected function createManagedClient(#[SensitiveParameter] array $smConfig): ManagedClient
     {
         return new ManagedClient(
             socketPath: $smConfig['socket_path'],
@@ -242,7 +251,7 @@ class OpcuaManager
      * @param array $smConfig
      * @return bool
      */
-    protected function shouldUseSessionManager(array $smConfig): bool
+    protected function shouldUseSessionManager(#[SensitiveParameter] array $smConfig): bool
     {
         if (!($smConfig['enabled'] ?? true)) {
             return false;
@@ -250,20 +259,44 @@ class OpcuaManager
 
         $endpoint = $smConfig['socket_path'] ?? null;
 
-        if ($endpoint === null) {
+        return $endpoint !== null && $this->isDaemonListening($endpoint);
+    }
+
+    /**
+     * Tell whether a daemon accepts connections on the endpoint.
+     *
+     * A daemon that was killed leaves its socket file behind, so the file alone proves nothing.
+     * A socket that exists but cannot be opened for another reason, such as its permissions,
+     * counts as a running daemon: the first call then reports the actual problem.
+     *
+     * @param string $endpoint
+     * @return bool
+     */
+    protected function isDaemonListening(string $endpoint): bool
+    {
+        $unixPath = TransportFactory::toUnixPath($endpoint);
+
+        if ($unixPath !== null && !file_exists($unixPath)) {
             return false;
         }
 
-        $unixPath = TransportFactory::toUnixPath($endpoint);
+        $socket = @stream_socket_client($unixPath !== null ? 'unix://' . $unixPath : $endpoint, $errorCode, $errorMessage, 1.0);
+        if ($socket !== false) {
+            fclose($socket);
 
-        // Unix-domain endpoint: the daemon's presence is detectable by the socket file.
-        // TCP endpoint: no filesystem check possible, so trust the config — the first IPC
-        // call will surface a clear DaemonException if the daemon is not running.
-        if ($unixPath !== null) {
-            return file_exists($unixPath);
+            return true;
         }
 
-        return true;
+        if ($unixPath !== null && !in_array($errorCode, self::NOBODY_LISTENS, true)) {
+            return true;
+        }
+
+        ($this->runtimeLogger ?? $this->defaultLogger)?->notice(
+            'The OPC UA session manager does not answer on {endpoint}: using direct connections',
+            ['endpoint' => $endpoint],
+        );
+
+        return false;
     }
 
     /**
@@ -273,7 +306,7 @@ class OpcuaManager
      * @param array $config
      * @return void
      */
-    protected function configureBuilder(ClientBuilderInterface $builder, array $config): void
+    protected function configureBuilder(ClientBuilderInterface $builder, #[SensitiveParameter] array $config): void
     {
         if (!empty($config['security_policy'])) {
             $policy = SecurityPolicy::from(
@@ -362,6 +395,8 @@ class OpcuaManager
         if (isset($config['read_metadata_cache']) && $config['read_metadata_cache'] !== null) {
             $builder->setReadMetadataCache((bool) $config['read_metadata_cache']);
         }
+
+        $this->applySessionOptions($builder, $config);
     }
 
     /**
@@ -371,7 +406,7 @@ class OpcuaManager
      * @param array $config
      * @return void
      */
-    protected function configureManagedClient(ManagedClient $client, array $config): void
+    protected function configureManagedClient(ManagedClient $client, #[SensitiveParameter] array $config): void
     {
         if (!empty($config['security_policy'])) {
             $policy = SecurityPolicy::from(
@@ -460,6 +495,60 @@ class OpcuaManager
         if (isset($config['read_metadata_cache']) && $config['read_metadata_cache'] !== null) {
             $client->setReadMetadataCache((bool) $config['read_metadata_cache']);
         }
+
+        $this->applySessionOptions($client, $config);
+    }
+
+    /**
+     * Apply the options that ClientBuilder and ManagedClient share under the same names.
+     *
+     * @param ClientBuilderInterface|ManagedClient $target
+     * @param array $config
+     * @return void
+     */
+    private function applySessionOptions(ClientBuilderInterface|ManagedClient $target, #[SensitiveParameter] array $config): void
+    {
+        // An empty variable in .env means "not set", not 0.
+        $config = array_filter($config, static fn (mixed $value): bool => $value !== null && $value !== '');
+
+        if (isset($config['session_timeout'])) {
+            $target->setSessionTimeout((float) $config['session_timeout']);
+        }
+
+        if (isset($config['verify_application_uri'])) {
+            $target->verifyApplicationUri((bool) $config['verify_application_uri']);
+        }
+
+        if (isset($config['recreate_expired_session'])) {
+            $target->setRecreateExpiredSession((bool) $config['recreate_expired_session']);
+        }
+
+        if (isset($config['renew_security_token'])) {
+            $target->setRenewSecurityToken((bool) $config['renew_security_token']);
+        }
+
+        if (isset($config['reactivate_session'])) {
+            $target->setReactivateSession((bool) $config['reactivate_session']);
+        }
+
+        if (isset($config['read_retries']) || isset($config['write_retries']) || isset($config['call_retries'])) {
+            $target->setOperationRetries(
+                isset($config['read_retries']) ? (int) $config['read_retries'] : null,
+                isset($config['write_retries']) ? (int) $config['write_retries'] : null,
+                isset($config['call_retries']) ? (int) $config['call_retries'] : null,
+            );
+        }
+
+        if (isset($config['max_message_size'])) {
+            $target->setMaxMessageSize((int) $config['max_message_size']);
+        }
+
+        if (isset($config['max_pages']) || isset($config['max_empty_pages'])) {
+            $target->setMaxPages(
+                (int) ($config['max_pages'] ?? ContinuationLimit::MAX_PAGES),
+                (int) ($config['max_empty_pages'] ?? ContinuationLimit::MAX_EMPTY_PAGES),
+            );
+        }
     }
 
     /**
@@ -533,7 +622,7 @@ class OpcuaManager
      * @param string|null $as      Optional name to store the connection under for later retrieval
      * @return OpcUaClientInterface
      */
-    public function connectTo(string $endpointUrl, array $config = [], ?string $as = null): OpcUaClientInterface
+    public function connectTo(string $endpointUrl, #[SensitiveParameter] array $config = [], ?string $as = null): OpcUaClientInterface
     {
         $smConfig = $this->config['session_manager'] ?? [];
         $name = $as ?? 'ad-hoc:' . $endpointUrl;
@@ -543,6 +632,7 @@ class OpcuaManager
             $this->configureManagedClient($client, $config);
             $client->connect($endpointUrl);
             $this->connections[$name] = $client;
+            $this->adHocEndpoints[$name] = $endpointUrl;
             return $client;
         }
 
@@ -556,8 +646,7 @@ class OpcuaManager
     /**
      * Connect a named connection to its endpoint.
      *
-     * For managed mode, explicitly connects the ManagedClient to the configured endpoint.
-     * For direct mode, equivalent to connection() since the Client is already connected.
+     * Equivalent to connection(), except that a session the daemon has closed in the meantime is opened again.
      *
      * @param ?string $name
      * @return OpcUaClientInterface
@@ -567,12 +656,24 @@ class OpcuaManager
         $name ??= $this->getDefaultConnection();
         $client = $this->connection($name);
 
-        if ($client instanceof ManagedClient && !$client->isConnected()) {
-            $endpoint = $this->config['connections'][$name]['endpoint'];
-            $client->connect($endpoint);
+        if ($client instanceof ManagedClient && !$this->hasLiveSession($client)) {
+            $client->connect($this->adHocEndpoints[$name] ?? $this->config['connections'][$name]['endpoint']);
         }
 
         return $client;
+    }
+
+    /**
+     * @param ManagedClient $client
+     * @return bool False also when the daemon no longer knows the session.
+     */
+    private function hasLiveSession(ManagedClient $client): bool
+    {
+        try {
+            return $client->isConnected();
+        } catch (ConnectionException) {
+            return false;
+        }
     }
 
     /**
@@ -586,20 +687,33 @@ class OpcuaManager
         $name ??= $this->getDefaultConnection();
 
         if (isset($this->connections[$name])) {
-            $this->connections[$name]->disconnect();
-            unset($this->connections[$name]);
+            $client = $this->connections[$name];
+            unset($this->connections[$name], $this->adHocEndpoints[$name]);
+            $client->disconnect();
         }
     }
 
     /**
      * Disconnect all connections.
      *
+     * Every connection is closed even if one of them fails. The first error is raised at the end.
+     *
      * @return void
      */
     public function disconnectAll(): void
     {
+        $firstError = null;
+
         foreach (array_keys($this->connections) as $name) {
-            $this->disconnect($name);
+            try {
+                $this->disconnect((string) $name);
+            } catch (\Throwable $e) {
+                $firstError ??= $e;
+            }
+        }
+
+        if ($firstError !== null) {
+            throw $firstError;
         }
     }
 
@@ -611,16 +725,8 @@ class OpcuaManager
     public function isSessionManagerRunning(): bool
     {
         $endpoint = $this->config['session_manager']['socket_path'] ?? null;
-        if ($endpoint === null) {
-            return false;
-        }
 
-        $unixPath = TransportFactory::toUnixPath($endpoint);
-        if ($unixPath !== null) {
-            return file_exists($unixPath);
-        }
-
-        return true;
+        return $endpoint !== null && $this->isDaemonListening($endpoint);
     }
 
     /**

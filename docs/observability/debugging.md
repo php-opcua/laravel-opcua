@@ -40,11 +40,11 @@ Common findings:
 <!-- @code-block language="bash" label="terminal — tinker probe" -->
 ```bash
 php artisan tinker
-> Opcua::read('i=2256')                  # Server_ServerStatus_State — always exists
+> Opcua::read('i=2259')                  # Server_ServerStatus_State — always exists
 ```
 <!-- @endcode-block -->
 
-`i=2256` is part of the standard namespace — every OPC UA server
+`i=2259` is part of the standard namespace — every OPC UA server
 exposes it. If the read succeeds but `ns=2;s=Speed` fails, the
 issue is the **node ID**, not the connection.
 

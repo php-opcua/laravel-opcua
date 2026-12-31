@@ -109,10 +109,10 @@ beforeEach(function () {
 });
 
 it('reads from the test server', function () {
-    $dv = Opcua::read('i=2256');     // Server_ServerStatus_State
+    $dv = Opcua::read('i=2259');     // Server_ServerStatus_State
 
     expect($dv->statusCode)->toBe(0);
-    expect($dv->value)->toBe(0);       // 0 = Running
+    expect($dv->getValue())->toBe(0);       // 0 = Running
 });
 ```
 <!-- @endcode-block -->

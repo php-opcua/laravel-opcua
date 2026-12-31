@@ -166,7 +166,7 @@ class TrustBootstrap extends Command
         Config::set('opcua.connections.default.auto_accept', true);
 
         try {
-            $opcua->read('i=2256');  // forces a connection
+            $opcua->read('i=2259');  // forces a connection
         } catch (\Throwable $e) {
             $this->error("Bootstrap failed: " . $e->getMessage());
             return self::FAILURE;

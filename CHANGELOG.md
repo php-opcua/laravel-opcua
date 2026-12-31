@@ -1,5 +1,43 @@
 # Changelog
 
+## [4.7.0] - 2026-12-31
+
+Aligned with `php-opcua/opcua-client` v4.7 and `php-opcua/opcua-session-manager` v4.7. The security fixes of both apply to this package: **restart the daemon after the upgrade.**
+
+### Upgrade notes
+
+- **`Opcua::connection()` returns a connected client in managed mode too**, as it already did in direct mode. A later `connect()` is harmless. Options set on the returned `ManagedClient` no longer affect the session: set them in the configuration.
+- **If you published `config/opcua.php`**, replace `'log_channel' => 'stdout'` with `env('OPCUA_DEFAULT_LOG_CHANNEL')`.
+- `trust_policy` set to `full` requires `ca_certificate`. The other changes of the client are in its changelog.
+
+### Fixed
+
+- **`Opcua::read()` and the other calls work with the daemon running.** Without an explicit `Opcua::connect()` they failed with `Not connected. Call connect() first.`, while the same code worked without the daemon.
+- **A daemon that crashed no longer blocks the application.** Its socket file stays on disk, and it was enough for the package to keep using the daemon. The package now checks that the daemon answers, on Unix sockets and on TCP, and otherwise uses direct connections and logs a notice.
+- **`Opcua::connect()` opens again a session that the daemon has closed** for inactivity. It threw a `ConnectionException`.
+- **Auto-connect with a username and an empty password connected as anonymous.** The daemon now receives the empty password.
+- **The default log channel of a connection was `stdout`, which Laravel does not define**, so Laravel used its emergency logger. It is now Laravel's default logger, or the channel in `OPCUA_DEFAULT_LOG_CHANNEL`. Published configurations with `stdout` work too.
+- `disconnectAll()` closes every connection even if one of them fails, and a connection that fails while closing is no longer kept.
+
+### Security
+
+- Connection settings, passwords included, and the IPC token are hidden in stack traces.
+
+### Added
+
+- Connection keys, each with its environment variable: `read_retries`, `write_retries`, `call_retries`, `max_message_size`, `max_pages`, `max_empty_pages`, `session_timeout`, `recreate_expired_session`, `renew_security_token`, `reactivate_session`, `verify_application_uri`. They apply to direct, managed and auto-connected sessions.
+- The facade documents the methods it was missing: node management, server information, introspection, `setLogger()` and `useConsoleLogger()`. A test keeps it aligned with the client.
+- PHP 8.6 in the test matrices, Laravel 12 on PHP 8.2 and Laravel 13 on PHP 8.3.
+
+### Changed
+
+- Requires `php-opcua/opcua-client` ^4.7.1 and `php-opcua/opcua-session-manager` ^4.7.0.
+
+### Documentation
+
+- The page on companion specifications described `Opcua::nodeset()` and classes that do not exist. It is rewritten on what `opcua-client-nodeset` provides.
+- Examples read the server state from `i=2256`, which is the whole status structure. They now use `i=2259`.
+
 ## [4.4.1] - 2026-06-23
 
 ### Fixed

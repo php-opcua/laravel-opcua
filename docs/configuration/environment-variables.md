@@ -64,6 +64,19 @@ See [Security · Trust store](../security/trust-store.md).
 | ----------------------------------- | ------- | --------------------------------------------------- |
 | `OPCUA_AUTO_DETECT_WRITE_TYPE`      | `true`  | Auto-detect `BuiltinType` on `write()`              |
 | `OPCUA_READ_METADATA_CACHE`         | `false` | Cache non-Value attribute reads                     |
+| `OPCUA_READ_RETRIES` | `auto_retry` | Retries of a read after a lost connection |
+| `OPCUA_WRITE_RETRIES` | `auto_retry` | Same for writes. With `0` a write whose response was lost is never sent twice |
+| `OPCUA_CALL_RETRIES` | `auto_retry` | Same for method calls |
+| `OPCUA_MAX_MESSAGE_SIZE` | 16 MiB | Largest response accepted, in bytes. `0` = no limit |
+| `OPCUA_MAX_PAGES` | `10000` | Result pages followed by `browseAll()` and history reads. `0` = no limit |
+| `OPCUA_MAX_EMPTY_PAGES` | `100` | Empty pages in a row accepted. `0` = no limit |
+| `OPCUA_SERVER_SESSION_TIMEOUT` | client default | Session timeout requested from the server, in **milliseconds** |
+| `OPCUA_RECREATE_EXPIRED_SESSION` | `true` | Recreate a session the server has expired |
+| `OPCUA_RENEW_SECURITY_TOKEN` | `true` | Renew the security token before it expires |
+| `OPCUA_REACTIVATE_SESSION` | `true` | Keep the session when reconnecting |
+| `OPCUA_VERIFY_APPLICATION_URI` | `true` | Check the ApplicationUri of the server certificate |
+
+A variable left empty counts as not set.
 
 ## Session manager
 
@@ -82,11 +95,10 @@ See [Security · Trust store](../security/trust-store.md).
 | Variable                | Default                                 | Effect                                                   |
 | ----------------------- | --------------------------------------- | -------------------------------------------------------- |
 | `OPCUA_LOG_CHANNEL`     | falls back to `LOG_CHANNEL` (`stack`)   | Laravel log channel for the daemon's output              |
+| `OPCUA_DEFAULT_LOG_CHANNEL` | Laravel's default logger           | Log channel of the `default` connection, client-side     |
 | `OPCUA_CACHE_STORE`     | falls back to `CACHE_STORE` (`file`)    | Laravel cache store the daemon uses                      |
 
-These two land on the daemon side. The per-connection
-`log_channel` in `config/opcua.php` is **client-side** and not
-exposed via env var by default.
+`OPCUA_LOG_CHANNEL` and `OPCUA_CACHE_STORE` land on the daemon side.
 
 ## A complete `.env` for development
 

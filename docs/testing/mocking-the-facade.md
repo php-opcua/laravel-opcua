@@ -138,7 +138,7 @@ Opcua::shouldReceive('write')
     ->andReturn(true);
 
 // Other Opcua::* calls go to the real implementation
-$dv = Opcua::read('i=2256');    // real read — but daemon is disabled
+$dv = Opcua::read('i=2259');    // real read — but daemon is disabled
 ```
 <!-- @endcode-block -->
 

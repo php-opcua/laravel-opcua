@@ -6,11 +6,13 @@ use PhpOpcua\LaravelOpcua\OpcuaManager;
 use PhpOpcua\Client\Client;
 use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ClientBuilderInterface;
+use PhpOpcua\Client\Exception\ConnectionException;
 use PhpOpcua\Client\OpcUaClientInterface;
 use PhpOpcua\Client\Security\SecurityMode;
 use PhpOpcua\Client\Security\SecurityPolicy;
 use PhpOpcua\Client\TrustStore\FileTrustStore;
 use PhpOpcua\Client\TrustStore\TrustPolicy;
+use PhpOpcua\Client\Types\DataValue;
 use PhpOpcua\SessionManager\Client\ManagedClient;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
@@ -51,6 +53,25 @@ function makeConfig(array $overrides = []): array
             ],
         ],
     ], $overrides);
+}
+
+/** @return array{resource, string} A server that accepts connections, and its endpoint. */
+function listeningDaemon(): array
+{
+    $server = stream_socket_server('tcp://127.0.0.1:0');
+
+    return [$server, 'tcp://' . stream_socket_get_name($server, false)];
+}
+
+function managedManager(string $endpoint, ManagedClient $client, array $config = [], ?LoggerInterface $logger = null): OpcuaManager
+{
+    $manager = Mockery::mock(OpcuaManager::class, [
+        makeConfig(array_replace_recursive(['session_manager' => ['enabled' => true, 'socket_path' => $endpoint]], $config)),
+        $logger,
+    ])->makePartial()->shouldAllowMockingProtectedMethods();
+    $manager->shouldReceive('createManagedClient')->andReturn($client);
+
+    return $manager;
 }
 
 describe('OpcuaManager', function () {
@@ -181,24 +202,30 @@ describe('OpcuaManager', function () {
 
     describe('connection (managed mode)', function () {
 
-        it('creates a ManagedClient when session manager socket exists', function () {
-            $sockPath = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
-            touch($sockPath);
+        it('returns a ManagedClient connected to the configured endpoint', function () {
+            [$server, $endpoint] = listeningDaemon();
+            $client = Mockery::mock(ManagedClient::class)->makePartial();
+            $client->shouldReceive('connect')->once()->with('opc.tcp://localhost:4840');
+            $client->shouldReceive('read')->twice()->andReturn(DataValue::ofInt32(7));
 
-            try {
-                $manager = new OpcuaManager(makeConfig([
-                    'session_manager' => [
-                        'enabled' => true,
-                        'socket_path' => $sockPath,
-                    ],
-                ]));
+            $manager = managedManager($endpoint, $client);
 
-                $client = $manager->connection('default');
+            expect($manager->read('i=2259')->getValue())->toBe(7);
+            expect($manager->connection('default')->read('i=2259')->getValue())->toBe(7);
+            fclose($server);
+        });
 
-                expect($client)->toBeInstanceOf(ManagedClient::class);
-            } finally {
-                @unlink($sockPath);
-            }
+        it('does not keep a connection that could not be opened', function () {
+            [$server, $endpoint] = listeningDaemon();
+            $client = Mockery::mock(ManagedClient::class)->makePartial();
+            $client->shouldReceive('connect')->once()->andThrow(new ConnectionException('down'));
+            $client->shouldReceive('connect')->once();
+
+            $manager = managedManager($endpoint, $client);
+
+            expect(fn () => $manager->connection())->toThrow(ConnectionException::class);
+            expect($manager->connection())->toBe($client);
+            fclose($server);
         });
     });
 
@@ -244,6 +271,33 @@ describe('OpcuaManager', function () {
 
             expect($ref->getValue($manager))->toBeEmpty();
         });
+    });
+
+    it('disconnectAll closes every connection even if one fails', function () {
+        $broken = Mockery::mock(OpcUaClientInterface::class);
+        $broken->shouldReceive('disconnect')->once()->andThrow(new ConnectionException('gone'));
+        $healthy = Mockery::mock(OpcUaClientInterface::class);
+        $healthy->shouldReceive('disconnect')->once();
+
+        $manager = new OpcuaManager(makeConfig());
+        $connections = new ReflectionProperty($manager, 'connections');
+        $connections->setValue($manager, ['a' => $broken, 'b' => $healthy]);
+
+        expect(fn () => $manager->disconnectAll())->toThrow(ConnectionException::class, 'gone');
+        expect($connections->getValue($manager))->toBe([]);
+    });
+
+    it('keeps passwords out of stack traces', function () {
+        $manager = new OpcuaManager(makeConfig());
+
+        try {
+            $manager->connectTo('opc.tcp://localhost:1', ['username' => 'u', 'password' => 'hunter2', 'security_policy' => 'wrong']);
+        } catch (ValueError $e) {
+            expect(print_r(array_column($e->getTrace(), 'args'), true))->not->toContain('hunter2');
+
+            return;
+        }
+        $this->fail('The policy should have been refused.');
     });
 
     describe('connect', function () {
@@ -400,29 +454,25 @@ describe('OpcuaManager', function () {
     describe('connectTo (managed mode)', function () {
 
         it('creates a ManagedClient and connects to an arbitrary endpoint', function () {
-            $sockPath = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
-            touch($sockPath);
+            [$server, $endpoint] = listeningDaemon();
+            $client = Mockery::mock(ManagedClient::class)->makePartial();
+            $client->shouldReceive('connect')->once()->with('opc.tcp://10.0.0.50:4840');
 
-            try {
-                $mockClient = Mockery::mock(ManagedClient::class)->makePartial();
-                $mockClient->shouldReceive('connect')
-                    ->once()
-                    ->with('opc.tcp://10.0.0.50:4840');
+            expect(managedManager($endpoint, $client)->connectTo('opc.tcp://10.0.0.50:4840'))->toBe($client);
+            fclose($server);
+        });
 
-                $manager = Mockery::mock(OpcuaManager::class, [makeConfig([
-                    'session_manager' => [
-                        'enabled' => true,
-                        'socket_path' => $sockPath,
-                    ],
-                ])])->makePartial()->shouldAllowMockingProtectedMethods();
-                $manager->shouldReceive('createManagedClient')->once()->andReturn($mockClient);
+        it('opens again the session of an ad-hoc connection on its own endpoint', function () {
+            [$server, $endpoint] = listeningDaemon();
+            $client = Mockery::mock(ManagedClient::class)->makePartial();
+            $client->shouldReceive('connect')->twice()->with('opc.tcp://10.0.0.50:4840');
+            $client->shouldReceive('isConnected')->once()->andThrow(new ConnectionException('Session expired or not found'));
 
-                $result = $manager->connectTo('opc.tcp://10.0.0.50:4840');
+            $manager = managedManager($endpoint, $client);
+            $manager->connectTo('opc.tcp://10.0.0.50:4840', as: 'temp');
 
-                expect($result)->toBe($mockClient);
-            } finally {
-                @unlink($sockPath);
-            }
+            expect($manager->connect('temp'))->toBe($client);
+            fclose($server);
         });
     });
 
@@ -438,21 +488,13 @@ describe('OpcuaManager', function () {
             expect($manager->isSessionManagerRunning())->toBeFalse();
         });
 
-        it('returns true when socket file exists', function () {
-            $sockPath = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
-            touch($sockPath);
+        it('follows the daemon, not its configuration', function () {
+            [$server, $endpoint] = listeningDaemon();
+            $manager = new OpcuaManager(makeConfig(['session_manager' => ['socket_path' => $endpoint]]));
 
-            try {
-                $manager = new OpcuaManager(makeConfig([
-                    'session_manager' => [
-                        'socket_path' => $sockPath,
-                    ],
-                ]));
-
-                expect($manager->isSessionManagerRunning())->toBeTrue();
-            } finally {
-                @unlink($sockPath);
-            }
+            expect($manager->isSessionManagerRunning())->toBeTrue();
+            fclose($server);
+            expect($manager->isSessionManagerRunning())->toBeFalse();
         });
 
         it('returns false when socket_path is null', function () {
@@ -501,25 +543,35 @@ describe('OpcuaManager', function () {
             expect($client)->toBe($mockClient);
         });
 
-        it('uses managed mode when session manager socket exists', function () {
-            $sockPath = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
-            touch($sockPath);
+        it('uses direct mode when a killed daemon left its socket file', function () {
+            $path = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
+            fclose(stream_socket_server('unix://' . $path));
+            file_exists($path) || touch($path);
 
-            try {
-                $manager = new OpcuaManager(makeConfig([
-                    'session_manager' => [
-                        'enabled' => true,
-                        'socket_path' => $sockPath,
-                    ],
-                ]));
+            $directClient = Mockery::mock(Client::class);
+            $builder = Mockery::mock(ClientBuilderInterface::class)->shouldIgnoreMissing();
+            $builder->shouldReceive('connect')->once()->andReturn($directClient);
+            $logger = Mockery::mock(LoggerInterface::class)->shouldIgnoreMissing();
+            $logger->shouldReceive('notice')->once()->with(Mockery::pattern('/does not answer/'), ['endpoint' => $path]);
 
-                $client = $manager->connection('default');
+            $manager = managedManager($path, Mockery::mock(ManagedClient::class), logger: $logger);
+            $manager->shouldReceive('createBuilder')->once()->andReturn($builder);
 
-                expect($client)->toBeInstanceOf(ManagedClient::class);
-            } finally {
-                @unlink($sockPath);
-            }
-        });
+            expect($manager->connection())->toBe($directClient);
+            unlink($path);
+        })->skip(PHP_OS_FAMILY === 'Windows', 'needs Unix sockets');
+
+        it('uses managed mode when the socket exists but may not be opened', function () {
+            $path = sys_get_temp_dir() . '/opcua-test-' . uniqid() . '.sock';
+            $server = stream_socket_server('unix://' . $path);
+            chmod($path, 0000);
+            $client = Mockery::mock(ManagedClient::class)->makePartial();
+            $client->shouldReceive('connect')->once();
+
+            expect(managedManager($path, $client)->connection())->toBe($client);
+            fclose($server);
+            unlink($path);
+        })->skip(PHP_OS_FAMILY === 'Windows', 'needs Unix sockets');
     });
 
     describe('configureBuilder', function () {
@@ -1200,6 +1252,44 @@ describe('OpcuaManager', function () {
             $method = new ReflectionMethod($manager, 'configureManagedClient');
             $method->invoke($manager, $mock, ['trust_policy' => 'fingerprint+expiry']);
         });
+    });
+
+    describe('session options', function () {
+
+        foreach (['configureBuilder' => ClientBuilderInterface::class, 'configureManagedClient' => ManagedClient::class] as $method => $class) {
+
+            it("{$method} applies the options", function () use ($method, $class) {
+                $target = Mockery::mock($class);
+                $target->shouldReceive('setSessionTimeout')->once()->with(60000.0);
+                $target->shouldReceive('verifyApplicationUri')->once()->with(false);
+                $target->shouldReceive('setRecreateExpiredSession')->once()->with(false);
+                $target->shouldReceive('setRenewSecurityToken')->once()->with(true);
+                $target->shouldReceive('setReactivateSession')->once()->with(false);
+                $target->shouldReceive('setOperationRetries')->once()->with(null, 0, 0);
+                $target->shouldReceive('setMaxMessageSize')->once()->with(1024);
+                $target->shouldReceive('setMaxPages')->once()->with(10000, 5);
+
+                (new ReflectionMethod(OpcuaManager::class, $method))->invoke(new OpcuaManager(makeConfig()), $target, [
+                    'session_timeout' => '60000',
+                    'verify_application_uri' => false,
+                    'recreate_expired_session' => false,
+                    'renew_security_token' => true,
+                    'reactivate_session' => false,
+                    'write_retries' => '0',
+                    'call_retries' => 0,
+                    'max_message_size' => '1024',
+                    'max_empty_pages' => 5,
+                ]);
+            });
+
+            it("{$method} leaves the defaults for options that are null or empty", function () use ($method, $class) {
+                // A strict mock: any call fails.
+                (new ReflectionMethod(OpcuaManager::class, $method))->invoke(new OpcuaManager(makeConfig()), Mockery::mock($class), array_fill_keys(
+                    ['session_timeout', 'verify_application_uri', 'read_retries', 'write_retries', 'call_retries', 'max_message_size', 'max_pages', 'max_empty_pages'],
+                    '',
+                ) + ['reactivate_session' => null]);
+            })->throwsNoExceptions();
+        }
     });
 
     describe('__call proxy', function () {

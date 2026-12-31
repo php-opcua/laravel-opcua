@@ -152,8 +152,25 @@ the operational reading.
         // Read-metadata cache
         'read_metadata_cache' => env('OPCUA_READ_METADATA_CACHE', false),
 
+        // Retry limits per operation (override auto_retry)
+        'read_retries'  => env('OPCUA_READ_RETRIES'),
+        'write_retries' => env('OPCUA_WRITE_RETRIES'),
+        'call_retries'  => env('OPCUA_CALL_RETRIES'),
+
+        // Limits (0 removes the limit)
+        'max_message_size' => env('OPCUA_MAX_MESSAGE_SIZE'),
+        'max_pages'        => env('OPCUA_MAX_PAGES'),
+        'max_empty_pages'  => env('OPCUA_MAX_EMPTY_PAGES'),
+
+        // Session
+        'session_timeout'          => env('OPCUA_SERVER_SESSION_TIMEOUT'),
+        'recreate_expired_session' => env('OPCUA_RECREATE_EXPIRED_SESSION'),
+        'renew_security_token'     => env('OPCUA_RENEW_SECURITY_TOKEN'),
+        'reactivate_session'       => env('OPCUA_REACTIVATE_SESSION'),
+        'verify_application_uri'   => env('OPCUA_VERIFY_APPLICATION_URI'),
+
         // Logging — Laravel log channel name
-        'log_channel' => 'stdout',
+        'log_channel' => env('OPCUA_DEFAULT_LOG_CHANNEL'),
 
         // Auto-connect (only relevant when auto_publish is on)
         // 'auto_connect' => false,
@@ -234,8 +251,9 @@ connections](../using-the-client/named-connections.md).
 
 The `log_channel` key inside a connection picks the Laravel log
 channel for **client-side** logging from that connection. The
-default `stdout` works during artisan commands; in production
-you typically point this at a dedicated channel:
+default is Laravel's own logger. `OPCUA_DEFAULT_LOG_CHANNEL=stderr`
+shows the log during artisan commands; in production you typically
+point this at a dedicated channel:
 
 <!-- @code-block language="php" label="config/logging.php" -->
 ```php

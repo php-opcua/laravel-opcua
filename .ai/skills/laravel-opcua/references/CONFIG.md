@@ -77,6 +77,22 @@ Map of `name => connection-config`. Every key here is also overridable via env o
 | `batch_size` | `OPCUA_BATCH_SIZE` | `null` | Max items per service request (split readMulti/writeMulti). `null` = no client-side split (use server's `MaxNodesPerRead/Write`). |
 | `browse_max_depth` | `OPCUA_BROWSE_MAX_DEPTH` | `10` | Default `browseRecursive()` depth. |
 
+### Retries, limits and session (v4.7+)
+
+| Key | Env | Default | Notes |
+|---|---|---|---|
+| `read_retries` | `OPCUA_READ_RETRIES` | `auto_retry` | Retries of a read after a lost connection |
+| `write_retries` | `OPCUA_WRITE_RETRIES` | `auto_retry` | Same for writes. With `0` a write whose response was lost is never sent twice |
+| `call_retries` | `OPCUA_CALL_RETRIES` | `auto_retry` | Same for method calls |
+| `max_message_size` | `OPCUA_MAX_MESSAGE_SIZE` | 16 MiB | Largest response accepted, in bytes. `0` = no limit |
+| `max_pages` | `OPCUA_MAX_PAGES` | `10000` | Result pages followed by `browseAll()` and history reads. `0` = no limit |
+| `max_empty_pages` | `OPCUA_MAX_EMPTY_PAGES` | `100` | Empty pages in a row accepted. `0` = no limit |
+| `session_timeout` | `OPCUA_SERVER_SESSION_TIMEOUT` | client default | Session timeout requested from the server, in **milliseconds** |
+| `recreate_expired_session` | `OPCUA_RECREATE_EXPIRED_SESSION` | `true` | Recreate a session the server has expired |
+| `renew_security_token` | `OPCUA_RENEW_SECURITY_TOKEN` | `true` | Renew the security token before it expires |
+| `reactivate_session` | `OPCUA_REACTIVATE_SESSION` | `true` | Keep the session when reconnecting |
+| `verify_application_uri` | `OPCUA_VERIFY_APPLICATION_URI` | `true` | Check the ApplicationUri of the server certificate |
+
 ### Trust store (v4.0+)
 
 | Key | Env | Default | Notes |
@@ -97,7 +113,7 @@ Map of `name => connection-config`. Every key here is also overridable via env o
 
 | Key | Default | Notes |
 |---|---|---|
-| `log_channel` | — | Name of a Laravel log channel. Resolved lazily at connection time — you can reference it in `config/opcua.php` without bootstrapping Laravel first. |
+| `log_channel` | `env('OPCUA_DEFAULT_LOG_CHANNEL')` | Name of a Laravel log channel. Resolved lazily at connection time — you can reference it in `config/opcua.php` without bootstrapping Laravel first. |
 
 Logger resolution priority:
 1. Runtime override via `OpcuaManager::setLogger()` / `useConsoleLogger()`

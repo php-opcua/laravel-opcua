@@ -10,7 +10,7 @@
 - License: MIT
 - PHP: >= 8.2
 - Laravel: 11.x, 12.x, 13.x
-- Dependencies: php-opcua/opcua-client ^4.4.0, php-opcua/opcua-session-manager ^4.4.0, psr/event-dispatcher ^1.0, illuminate/support, illuminate/console, illuminate/contracts (all ^11.0|^12.0|^13.0)
+- Dependencies: php-opcua/opcua-client ^4.7.1, php-opcua/opcua-session-manager ^4.7.0, psr/event-dispatcher ^1.0, illuminate/support, illuminate/console, illuminate/contracts (all ^11.0|^12.0|^13.0)
 
 ## Architecture
 
@@ -69,10 +69,21 @@ New in v4.0.1 (per-connection):
 | auto_retry | null | Max reconnection retries |
 | batch_size | null | Max items per batch |
 | browse_max_depth | 10 | Default browseRecursive depth |
-| trust_store_path | storage/app/opcua-trust-store | Directory for trusted/rejected server certificates |
-| trust_policy | TrustPolicy::Strict | Trust policy: Strict, AcceptOnce, AcceptAll |
+| trust_store_path | null | Directory for trusted/rejected server certificates |
+| trust_policy | null | fingerprint, fingerprint+expiry, full |
 | auto_accept | false | Auto-accept unknown server certificates on first connection |
 | auto_accept_force | false | Force-accept even previously rejected certificates |
+| read_retries | auto_retry | Retries of a read after a lost connection |
+| write_retries | auto_retry | Same for writes. With `0` a write whose response was lost is never sent twice |
+| call_retries | auto_retry | Same for method calls |
+| max_message_size | 16 MiB | Largest response accepted, in bytes. `0` = no limit |
+| max_pages | 10000 | Result pages followed by `browseAll()` and history reads. `0` = no limit |
+| max_empty_pages | 100 | Empty pages in a row accepted. `0` = no limit |
+| session_timeout | client default | Session timeout requested from the server, in **milliseconds** |
+| recreate_expired_session | true | Recreate a session the server has expired |
+| renew_security_token | true | Renew the security token before it expires |
+| reactivate_session | true | Keep the session when reconnecting |
+| verify_application_uri | true | Check the ApplicationUri of the server certificate |
 | auto_detect_write_type | true | Enable auto-detection of write value types |
 | read_metadata_cache | true | Cache node metadata for read operations |
 

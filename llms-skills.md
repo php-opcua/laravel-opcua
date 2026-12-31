@@ -296,8 +296,8 @@ stdout_logfile=/path/to/storage/logs/opcua-session-manager.log
 ```
 
 ### Important rules
-- The `Opcua` Facade auto-detects the daemon by checking if the Unix socket file exists
-- If the socket exists → `ManagedClient` (persistent), if not → direct `Client` (per-request)
+- The `Opcua` Facade auto-detects the daemon by opening its socket
+- If the daemon answers → `ManagedClient` (persistent), if not → direct `Client` (per-request)
 - **Zero code changes** between the two modes
 - The Artisan `opcua:session` command uses Laravel's log channels and cache stores
 - Use Supervisor or systemd to keep the daemon running in production
@@ -770,18 +770,18 @@ The user wants to react to OPC UA operations — log reads, handle alarms, monit
 ### Code
 ```php
 // In EventServiceProvider
-use PhpOpcua\Client\Event\AfterRead;
+use PhpOpcua\Client\Event\NodeValueRead;
 use PhpOpcua\Client\Event\AlarmActivated;
 
 protected $listen = [
-    AfterRead::class => [LogOpcuaReads::class],
+    NodeValueRead::class => [LogOpcuaReads::class],
     AlarmActivated::class => [HandleAlarm::class],
 ];
 
 // Listener
 class LogOpcuaReads
 {
-    public function handle(AfterRead $event): void
+    public function handle(NodeValueRead $event): void
     {
         Log::info("OPC UA read: {$event->nodeId} = {$event->dataValue->getValue()}");
     }
@@ -789,10 +789,10 @@ class LogOpcuaReads
 ```
 
 ### Important rules
-- 47 event types: connection, read/write, browse, subscriptions, method calls, alarms, trust store, etc.
+- Event types: connection, read/write, browse, subscriptions, method calls, alarms, trust store, etc.
 - Zero overhead when no listeners are registered (`NullEventDispatcher`)
 - Events are readonly DTOs with a `$client` property
-- Bind `Psr\EventDispatcher\EventDispatcherInterface` in the container for automatic injection
+- The package adapts Laravel's dispatcher to PSR-14; bind `Psr\EventDispatcher\EventDispatcherInterface` to replace the adapter
 
 ---
 
@@ -814,11 +814,22 @@ class LogOpcuaReads
 | `batch_size` | `null` | Max items per batch |
 | `browse_max_depth` | `10` | Default `browseRecursive()` depth |
 | `trust_store_path` | `null` | Trust store directory |
-| `trust_policy` | `reject` | `reject`, `fingerprint`, `fingerprint+expiry`, `full` |
+| `trust_policy` | `null` | `fingerprint`, `fingerprint+expiry`, `full` |
 | `auto_accept` | `false` | TOFU mode |
 | `auto_accept_force` | `false` | Force-accept changed certs |
 | `auto_detect_write_type` | `true` | Auto-detect on `write()` |
-| `read_metadata_cache` | `true` | Cache node metadata |
+| `read_metadata_cache` | `false` | Cache node metadata |
+| `read_retries` | `auto_retry` | Retries of a read after a lost connection |
+| `write_retries` | `auto_retry` | Same for writes. With `0` a write whose response was lost is never sent twice |
+| `call_retries` | `auto_retry` | Same for method calls |
+| `max_message_size` | 16 MiB | Largest response accepted, in bytes. `0` = no limit |
+| `max_pages` | `10000` | Result pages followed by `browseAll()` and history reads. `0` = no limit |
+| `max_empty_pages` | `100` | Empty pages in a row accepted. `0` = no limit |
+| `session_timeout` | client default | Session timeout requested from the server, in **milliseconds** |
+| `recreate_expired_session` | `true` | Recreate a session the server has expired |
+| `renew_security_token` | `true` | Renew the security token before it expires |
+| `reactivate_session` | `true` | Keep the session when reconnecting |
+| `verify_application_uri` | `true` | Check the ApplicationUri of the server certificate |
 | `auto_connect` | `false` | Auto-connect on daemon startup (requires `auto_publish`) |
 | `subscriptions` | — | Array of subscription definitions for auto-connect |
 

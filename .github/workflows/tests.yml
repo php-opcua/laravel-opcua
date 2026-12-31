@@ -14,14 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
-        php-version: [ '8.2', '8.3', '8.4', '8.5' ]
+        php-version: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
         laravel-version: [ '11.*', '12.*', '13.*' ]
         exclude:
           - php-version: '8.2'
-            laravel-version: '12.*'
-          - php-version: '8.2'
-            laravel-version: '13.*'
-          - php-version: '8.3'
             laravel-version: '13.*'
 
     name: Unit — PHP ${{ matrix.php-version }} / Laravel ${{ matrix.laravel-version }} (${{ matrix.os }})
@@ -51,14 +47,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: [ '8.2', '8.3', '8.4', '8.5' ]
+        php-version: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
         laravel-version: [ '11.*', '12.*', '13.*' ]
         exclude:
           - php-version: '8.2'
-            laravel-version: '12.*'
-          - php-version: '8.2'
-            laravel-version: '13.*'
-          - php-version: '8.3'
             laravel-version: '13.*'
 
     name: Integration — PHP ${{ matrix.php-version }} / Laravel ${{ matrix.laravel-version }}
@@ -80,7 +72,7 @@ jobs:
 
       - name: Start OPC UA test servers
         id: opcua
-        uses: php-opcua/uanetstandard-test-suite@v1.5.0
+        uses: php-opcua/uanetstandard-test-suite@v1.5.5
 
       - name: Run tests
         env:

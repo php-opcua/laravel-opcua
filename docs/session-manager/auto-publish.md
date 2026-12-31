@@ -111,7 +111,7 @@ The daemon doesn't know about Laravel — it dispatches the typed
 container and `SessionCommand::resolveEventDispatcher()` passes
 the resolved instance into the daemon when `auto_publish` is on.
 
-Because Laravel's `Illuminate\Events\Dispatcher` implements PSR-14,
+By default that is an adapter over Laravel's event dispatcher, so
 events flow directly to `Event::listen(...)` listeners — **no
 `OpcuaEventBridge` class exists or is needed**.
 

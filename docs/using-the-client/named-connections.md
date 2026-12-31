@@ -170,7 +170,7 @@ Route::get('/health/opcua', function () {
     $results = [];
     foreach (array_keys(config('opcua.connections')) as $name) {
         try {
-            Opcua::connection($name)->read('i=2256');  // Server_ServerStatus
+            Opcua::connection($name)->read('i=2259');  // Server_ServerStatus
             $results[$name] = 'ok';
         } catch (\Throwable $e) {
             $results[$name] = 'unhealthy: ' . class_basename($e);

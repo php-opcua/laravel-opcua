@@ -117,7 +117,7 @@ listener) if you need deterministic cleanup.
 <!-- @endmethod -->
 
 <!-- @method name="isSessionManagerRunning" -->
-Checks whether the session manager daemon's socket file exists.
+Checks whether the session manager daemon answers on its socket.
 
 **Signature**
 
@@ -125,10 +125,8 @@ Checks whether the session manager daemon's socket file exists.
 Opcua::isSessionManagerRunning(): bool
 ```
 
-For Unix-domain endpoints this is a `file_exists($socketPath)` check
-— **not** a live `ping` round-trip. For TCP endpoints (Windows) the
-method always returns `true` and the first IPC call surfaces the real
-status via a `DaemonException`.
+The socket is opened and closed again, without a `ping`. The auth token
+is not checked.
 <!-- @endmethod -->
 
 <!-- @method name="getDefaultConnection" -->
@@ -489,7 +487,7 @@ Note: trust-store fingerprints are **SHA-1**, not SHA-256 — see
 | `reconnect(): void`                 | —                             | Tears down and rebuilds the session          |
 | `isConnected(): bool`               | bool                          |                                              |
 | `getConnectionState(): ConnectionState` | enum                      |                                              |
-| `getLogger(): LoggerInterface`      | PSR-3 logger                  |                                              |
+| `getLogger(): ?LoggerInterface`     | PSR-3 logger                  | Only the one set with `setLogger()` or `useConsoleLogger()` |
 | `getEventDispatcher(): EventDispatcherInterface` | PSR-14 dispatcher |                                              |
 | `getCache(): ?CacheInterface`       | PSR-16 cache (nullable)       |                                              |
 | `invalidateCache(NodeId\|string $nodeId): void` | —                  |                                              |

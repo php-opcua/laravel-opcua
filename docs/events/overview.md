@@ -1,6 +1,6 @@
 ---
 eyebrow: 'Docs · Events'
-lede:    'How the package exposes OPC UA events to Laravel. Laravel''s event dispatcher implements PSR-14, so opcua-client''s real events flow through Event::listen(...) natively — no bridge class required.'
+lede:    'How the package exposes OPC UA events to Laravel. The package adapts Laravel''s event dispatcher to PSR-14, so opcua-client''s real events reach Event::listen(...) — no bridge class required.'
 
 see_also:
   - { href: './connection-events.md',  meta: '5 min' }
@@ -24,22 +24,23 @@ and on Laravel's own event dispatcher.
 
 `OpcuaServiceProvider` resolves
 `Psr\EventDispatcher\EventDispatcherInterface` from the container and
-hands it to `OpcuaManager`. In Laravel, that PSR-14 interface is
-implemented by `Illuminate\Events\Dispatcher` (since Laravel ~7.0).
+hands it to `OpcuaManager`. Laravel's dispatcher does not implement
+that interface, so the package binds `LaravelPsr14Dispatcher`, a thin
+adapter over it, unless your application binds its own.
 
 The chain is:
 
 1. `opcua-client` dispatches a typed event object (e.g.
    `PhpOpcua\Client\Event\DataChangeReceived`) on the PSR-14
    dispatcher it was given.
-2. That dispatcher **is** Laravel's `Illuminate\Events\Dispatcher`.
+2. The adapter passes it to Laravel's `Illuminate\Events\Dispatcher`.
 3. Laravel listeners registered with `Event::listen(...)` for the
    event's class name receive it.
 
 In managed mode (`opcua-session-manager`) the same thing happens
 inside the daemon: `AutoPublisher` dispatches the same
 `PhpOpcua\Client\Event\*` classes on the PSR-14 dispatcher
-`SessionCommand` wires up — Laravel's `Dispatcher`.
+`SessionCommand` wires up — the same adapter.
 
 There is **no `OpcuaEventBridge` class**, and you don't need one.
 
@@ -47,7 +48,7 @@ There is **no `OpcuaEventBridge` class**, and you don't need one.
 
 All event classes live under `PhpOpcua\Client\Event\` —
 **not** under `PhpOpcua\LaravelOpcua\Events\`. The full catalogue
-(47 classes) is in the
+is in the
 [`opcua-client` event reference](https://github.com/php-opcua/opcua-client/blob/master/docs/observability/event-reference.md).
 The most useful slices for Laravel apps:
 

@@ -26,6 +26,8 @@ use PhpOpcua\Client\Module\Aggregate\AggregateFunction;
 use PhpOpcua\Client\Module\Aggregate\AggregateOptions;
 use PhpOpcua\Client\Module\FileTransfer\CreateFileResult;
 use PhpOpcua\Client\Module\FileTransfer\OpenFileMode;
+use PhpOpcua\Client\Module\NodeManagement\AddNodesResult;
+use PhpOpcua\Client\Module\ServerInfo\BuildInfo;
 use PhpOpcua\Client\Module\Subscription\MonitoredItemModifyResult;
 use PhpOpcua\Client\Module\Subscription\MonitoredItemResult;
 use PhpOpcua\Client\Types\NodeClass;
@@ -39,6 +41,7 @@ use Illuminate\Support\Facades\Facade;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * OpcuaManager methods:
@@ -49,12 +52,14 @@ use Psr\SimpleCache\CacheInterface;
  * @method static void disconnectAll()
  * @method static bool isSessionManagerRunning()
  * @method static string getDefaultConnection()
+ * @method static OpcuaManager setLogger(LoggerInterface $logger)
+ * @method static OpcuaManager useConsoleLogger(OutputInterface $output, array $verbosityMap = [], array $formatLevelMap = [], ?string $dateFormat = 'Y-m-d H:i:s.v')
+ * @method static ?LoggerInterface getLogger() The logger set with setLogger() or useConsoleLogger()
  *
  * Proxied to default connection (OpcUaClientInterface):
  * @method static void reconnect()
  * @method static bool isConnected()
  * @method static ConnectionState getConnectionState()
- * @method static LoggerInterface getLogger()
  * @method static EventDispatcherInterface getEventDispatcher()
  * @method static ?TrustStoreInterface getTrustStore()
  * @method static ?TrustPolicy getTrustPolicy()
@@ -63,6 +68,7 @@ use Psr\SimpleCache\CacheInterface;
  * @method static void invalidateCache(NodeId|string $nodeId)
  * @method static void flushCache()
  * @method static float getTimeout()
+ * @method static float getSessionTimeout()
  * @method static int getAutoRetry()
  * @method static int|null getBatchSize()
  * @method static int|null getServerMaxNodesPerRead()
@@ -124,6 +130,24 @@ use Psr\SimpleCache\CacheInterface;
  * Client-side aggregate computation (v4.4.0 — OPC UA Part 13, reachable through Client::__call):
  * @method static DataValue[] aggregate(DataValue[] $rawValues, \DateTimeImmutable $startTime, \DateTimeImmutable $endTime, float $processingIntervalMs, AggregateFunction $function, ?AggregateOptions $options = null)
  * @method static DataValue[] historyAggregate(NodeId|string $nodeId, \DateTimeImmutable $startTime, \DateTimeImmutable $endTime, float $processingIntervalMs, AggregateFunction $function, ?AggregateOptions $options = null)
+ *
+ * Node management (OPC UA Part 4 §5.7):
+ * @method static AddNodesResult[] addNodes(array $nodesToAdd)
+ * @method static int[] deleteNodes(array $nodesToDelete)
+ * @method static int[] addReferences(array $referencesToAdd)
+ * @method static int[] deleteReferences(array $referencesToDelete)
+ *
+ * Server information and introspection:
+ * @method static BuildInfo getServerBuildInfo()
+ * @method static ?string getServerProductName()
+ * @method static ?string getServerManufacturerName()
+ * @method static ?string getServerSoftwareVersion()
+ * @method static ?string getServerBuildNumber()
+ * @method static ?\DateTimeImmutable getServerBuildDate()
+ * @method static bool hasMethod(string $name)
+ * @method static bool hasModule(string $moduleClass)
+ * @method static string[] getRegisteredMethods()
+ * @method static string[] getLoadedModules()
  *
  * @see OpcuaManager
  */

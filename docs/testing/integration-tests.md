@@ -146,7 +146,7 @@ clean up at the end.
 uses(Tests\IntegrationTestCase::class)->in('Integration');
 
 it('the test server is up', function () {
-    $dv = Opcua::read('i=2256');     // Server_ServerStatus_State
+    $dv = Opcua::read('i=2259');     // Server_ServerStatus_State
 
     expect($dv->statusCode)->toBe(0);
     expect($dv->getValue())->toBe(0);  // 0 = Running
@@ -236,7 +236,7 @@ it('connects with policy', function (
         'opcua.connections.default.client_key_path' => __DIR__ . '/fixtures/client.key',
     ]);
 
-    $dv = Opcua::read('i=2256');
+    $dv = Opcua::read('i=2259');
     expect($dv->statusCode)->toBe(0);
 })->with('policies');
 ```

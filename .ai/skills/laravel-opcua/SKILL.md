@@ -2,13 +2,13 @@
 name: laravel-opcua
 description: Laravel 11/12/13 integration for OPC UA. Provides a Facade (Opcua::*), service provider, .env-based named connections, an Artisan daemon command (opcua:session), and transparent session persistence via the opcua-session-manager daemon. Use this skill whenever the user is working with OPC UA from a Laravel application — controllers, jobs, Livewire components, Filament panels, broadcasting, Horizon queues, Octane workers, scheduled tasks, or Pest tests.
 license: MIT
-version: v4.4.0
+version: v4.7.0
 compatibility:
   php: ">= 8.2"
   laravel: "11.x | 12.x | 13.x"
   depends_on:
-    - php-opcua/opcua-client@^4.4.0
-    - php-opcua/opcua-session-manager@^4.4.0
+    - php-opcua/opcua-client@^4.7.1
+    - php-opcua/opcua-session-manager@^4.7.0
 metadata:
   package: php-opcua/laravel-opcua
   packagist: https://packagist.org/packages/php-opcua/laravel-opcua
@@ -38,7 +38,7 @@ A thin, idiomatic Laravel layer over `php-opcua/opcua-client`. Three things to r
 | Connect to a runtime-discovered endpoint | `Opcua::connectTo($url, $configOverrides, as: 'cache-key')` |
 | Avoid one new TCP connection per HTTP request | Run `php artisan opcua:session` as a supervised daemon |
 | React to data changes, alarms, etc. via PSR-14 → Laravel Event system | Configure `auto_publish: true` + `auto_connect: true` + `subscriptions: [...]` |
-| Test code that touches OPC UA without a server | `PhpOpcua\Client\MockClient` + Facade swap, see `references/TESTING.md` |
+| Test code that touches OPC UA without a server | `PhpOpcua\Client\Testing\MockClient` + Facade swap, see `references/TESTING.md` |
 | Stream notifications to Livewire / Broadcasting / Notifications / Filament | Register listeners on `DataChangeReceived`, `AlarmActivated`, etc. (see `references/INTEGRATIONS.md`) |
 
 ## Mental model

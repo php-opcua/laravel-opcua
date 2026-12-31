@@ -142,12 +142,13 @@ total.
 
 ### Auto-detection
 
-`OpcuaManager::isSessionManagerRunning()` does a
-`file_exists($socketPath)` check for Unix-domain endpoints; for
-TCP endpoints it always returns `true`. Mode selection happens on
-each call to `connection()` — the manager picks managed mode
-whenever the socket file exists (or, on TCP, whenever
-`session_manager.enabled` is `true`).
+`OpcuaManager::isSessionManagerRunning()` opens the socket of the
+daemon to see whether it answers. The mode is chosen the first time a
+connection is requested: managed if the daemon answers, direct
+otherwise. A daemon that crashed and left its socket file behind counts
+as not running, and a `notice` is logged. A socket that exists but may
+not be opened, for example because of its permissions, still selects
+managed mode, so that the first call reports the problem.
 
 Forcing direct mode in production (e.g. for a CLI command that
 doesn't need the daemon):

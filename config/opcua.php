@@ -114,13 +114,31 @@ return [
             // Read metadata cache (v4.0+ — caches non-Value attribute reads)
             'read_metadata_cache' => env('OPCUA_READ_METADATA_CACHE',false),
 
+            // Retry limits per operation (v4.7+ — override auto_retry). With 0 a command
+            // whose response was lost is never sent twice.
+            'read_retries' => env('OPCUA_READ_RETRIES'),
+            'write_retries' => env('OPCUA_WRITE_RETRIES'),
+            'call_retries' => env('OPCUA_CALL_RETRIES'),
+
+            // Limits (v4.7+ — null keeps the default of the client, 0 removes the limit)
+            'max_message_size' => env('OPCUA_MAX_MESSAGE_SIZE'),          // bytes, default 16 MiB
+            'max_pages' => env('OPCUA_MAX_PAGES'),                        // default 10000
+            'max_empty_pages' => env('OPCUA_MAX_EMPTY_PAGES'),            // default 100
+
+            // Session (v4.7+ — null keeps the default of the client)
+            'session_timeout' => env('OPCUA_SERVER_SESSION_TIMEOUT'),     // milliseconds, requested from the server
+            'recreate_expired_session' => env('OPCUA_RECREATE_EXPIRED_SESSION'),
+            'renew_security_token' => env('OPCUA_RENEW_SECURITY_TOKEN'),
+            'reactivate_session' => env('OPCUA_REACTIVATE_SESSION'),
+            'verify_application_uri' => env('OPCUA_VERIFY_APPLICATION_URI'),
+
             // Client-side logging (optional) — name of a Laravel log channel.
             // The package resolves it lazily at connection time, so you don't
             // need a Facade in this config file. When null, falls back to
             // Laravel's default logger (LOG_CHANNEL).
             // Example: set OPCUA_DEFAULT_LOG_CHANNEL=stderr to stream client
             // logs to the console when running an artisan command.
-            'log_channel' => 'stdout',
+            'log_channel' => env('OPCUA_DEFAULT_LOG_CHANNEL'),
 
             // Auto-connect (optional) — when true and auto_publish is enabled,
             // the daemon connects to this endpoint on startup and registers

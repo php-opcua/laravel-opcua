@@ -73,10 +73,10 @@ $builder->shouldReceive('build')->andReturn($mockClient);
 
 ## MockClient for application tests
 
-`PhpOpcua\Client\MockClient` ships in `opcua-client`. It implements `OpcUaClientInterface` and lets you register handlers per node/method.
+`PhpOpcua\Client\Testing\MockClient` ships in `opcua-client`. It implements `OpcUaClientInterface` and lets you register handlers per node/method.
 
 ```php
-use PhpOpcua\Client\MockClient;
+use PhpOpcua\Client\Testing\MockClient;
 use PhpOpcua\Client\Types\DataValue;
 use PhpOpcua\LaravelOpcua\Facades\Opcua;
 
@@ -104,7 +104,7 @@ $this->app->instance(\PhpOpcua\Client\OpcUaClientInterface::class, $mock);
 // Run code under test...
 
 expect($mock->callCount('write'))->toBe(1);
-expect($mock->lastWriteValue('ns=2;s=Setpoint'))->toBe(42.5);
+expect($mock->getCallsFor('write'))->toHaveCount(1);
 ```
 
 ## Available DataValue factories
@@ -174,7 +174,7 @@ Pair with `MockClient` so the write is actually intercepted (otherwise it hits r
 
 ## Integration tests with the Docker test suite
 
-Requires `php-opcua/uanetstandard-test-suite:v1.5.0` containers running on:
+Requires `php-opcua/uanetstandard-test-suite:v1.5.5` containers running on:
 
 | Port | Server |
 |---|---|

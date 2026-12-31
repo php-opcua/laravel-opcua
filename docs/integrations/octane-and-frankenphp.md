@@ -278,7 +278,7 @@ use Laravel\Octane\Events\WorkerStopping;
 
 Event::listen(WorkerStarting::class, function () {
     // Optional: pre-warm a connection at worker boot
-    Opcua::read('i=2256');
+    Opcua::read('i=2259');
 });
 
 Event::listen(WorkerStopping::class, function () {
@@ -334,7 +334,7 @@ immediately:
 Route::get('/health/octane-opcua', function () {
     try {
         $start = microtime(true);
-        Opcua::read('i=2256');
+        Opcua::read('i=2259');
         $duration = round((microtime(true) - $start) * 1000);
 
         return response()->json([
